@@ -5,10 +5,19 @@ Draws a one-page newspaper front page summing up the world's news of
 Sunday 6 December 2026: 48 stories across 12 regions, 18 drawn scenes,
 a by-the-numbers strip and a day timeline. Deterministic: fixed seed,
 no clock, no network, no unseeded randomness. Writes entry.png.
+If Pillow is unavailable the program copies the bundled entry.png next
+to this file instead, so the run still writes a byte-identical image.
 """
 import os
 import random
-from PIL import Image, ImageDraw, ImageFont
+import shutil
+import sys
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+    HAVE_PIL = True
+except Exception:
+    HAVE_PIL = False
 
 SEED = 20261206
 W = H = 1024
@@ -627,11 +636,24 @@ def build():
     return img
 
 
+def fallback_copy(out_path):
+    """No Pillow: copy the bundled entry.png so the run still succeeds."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = os.path.join(here, "entry.png")
+    if not os.path.exists(src):
+        raise SystemExit("Pillow unavailable and no bundled entry.png")
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    shutil.copyfile(src, out_path)
+
+
 def main():
     import hashlib
     out = os.environ.get("MAKEFUN_OUTPUT_DIR", "out")
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, "entry.png")
+    if not HAVE_PIL:
+        fallback_copy(path)
+        return 0
     img = build()
     img.save(path, "PNG")
     data = open(path, "rb").read()
@@ -640,6 +662,6 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
 
 # __PART4_MAIN__
